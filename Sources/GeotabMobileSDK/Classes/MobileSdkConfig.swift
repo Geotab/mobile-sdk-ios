@@ -1,6 +1,6 @@
 /// :nodoc:
 public class MobileSdkConfig {
-    public static let sdkVersion = "6.9.5_19961"
+    public static let sdkVersion = "6.9.5_19967"
 }
 
 /// :nodoc:
