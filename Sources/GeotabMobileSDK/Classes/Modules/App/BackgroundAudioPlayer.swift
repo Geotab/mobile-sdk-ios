@@ -1,31 +1,37 @@
 import AVFoundation
 import CoreLocation
 
+protocol BackgroundAudioPlayback: AnyObject {
+    var isPlaying: Bool { get }
+    func play() -> Bool
+    func pause()
+}
+
+extension AVAudioPlayer: BackgroundAudioPlayback {}
+
 class BackgroundAudioPlayer: NSObject, BackgroundAudioPlaying {
-    private lazy var appBeep: URL? = {
-        guard let path = Bundle.module.path(forResource: "appbeep", ofType: "wav") else {
-            return nil
-        }
-        return URL(fileURLWithPath: path)
-    }()
+    private lazy var audioPlayer = makeAudioPlayer()
+    private weak var appModule: AppModule?
+    private weak var audioSession: AVAudioSession?
+    private let audioQueue: DispatchQueue
+    private let makeAudioPlayer: () -> (any BackgroundAudioPlayback)?
     
-    private lazy var audioPlayer: AVAudioPlayer? = {
-        guard let beepUrl = appBeep else {
-            return nil
-        }
-        guard let audioPlayer = try? AVAudioPlayer(contentsOf: beepUrl, fileTypeHint: AVFileType.wav.rawValue) else {
+    init(appModule: AppModule,
+         audioQueue: DispatchQueue = DispatchQueue(label: "com.geotab.mobile.sdk.backgroundAudio", qos: .utility),
+         makeAudioPlayer: @escaping () -> (any BackgroundAudioPlayback)? = BackgroundAudioPlayer.makeDefaultAudioPlayer) {
+        self.appModule = appModule
+        self.audioQueue = audioQueue
+        self.makeAudioPlayer = makeAudioPlayer
+    }
+
+    private static func makeDefaultAudioPlayer() -> (any BackgroundAudioPlayback)? {
+        guard let beepURL = Bundle.module.url(forResource: "appbeep", withExtension: "wav"),
+              let audioPlayer = try? AVAudioPlayer(contentsOf: beepURL, fileTypeHint: AVFileType.wav.rawValue) else {
             return nil
         }
         audioPlayer.volume = 0
         audioPlayer.numberOfLoops = -1
         return audioPlayer
-    }()
-    
-    private weak var appModule: AppModule?
-    private weak var audioSession: AVAudioSession?
-    
-    init(appModule: AppModule) {
-        self.appModule = appModule
     }
     
     private func configureAudioSession() throws {
@@ -49,7 +55,9 @@ class BackgroundAudioPlayer: NSObject, BackgroundAudioPlaying {
             return
         }
         appModule?.fireBackgroundChangedEvent(background: true)
-        audioPlayer.play()
+        audioQueue.async {
+            _ = audioPlayer.play()
+        }
     }
     
     func play() -> Bool {

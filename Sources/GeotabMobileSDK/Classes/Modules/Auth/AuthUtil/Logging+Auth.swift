@@ -34,7 +34,6 @@ enum Auth {
     }
 
     enum ContextKey: String {
-        case username = "username"
         case availableBytes = "available_bytes"
         case totalBytes = "total_bytes"
         case osStatus = "os_status"
@@ -55,7 +54,6 @@ enum Auth {
 /// :nodoc:
 extension Logging {
     func authFailure(
-        username: String,
         flowType: Auth.FlowType,
         error: (any Error)?,
         additionalContext: [Auth.ContextKey: Any]? = nil
@@ -71,7 +69,7 @@ extension Logging {
             Auth.TagKey.appState: appStateString
         ]
 
-        var context: [String: Any] = [Auth.ContextKey.username.rawValue: username]
+        var context: [String: Any] = [:]
 
         let fileManager = FileManager.default
         if let systemAttributes = try? fileManager.attributesOfFileSystem(forPath: NSHomeDirectory()) {

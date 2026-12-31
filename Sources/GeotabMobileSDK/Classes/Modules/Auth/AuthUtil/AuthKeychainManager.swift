@@ -27,7 +27,7 @@ final class AuthKeychainManager: AuthKeychainManaging {
             let authStateData = try JSONEncoder().encode(authState)
             try keychainService.save(key: username, data: authStateData)
         } catch {
-            $logger.error("Failed to save authState for username: \(username) - \(error)")
+            $logger.error("Failed to save authState: \(error)")
             throw error
         }
     }
@@ -40,7 +40,7 @@ final class AuthKeychainManager: AuthKeychainManaging {
         } catch KeychainError.itemNotFound {
             return nil
         } catch {
-            $logger.error("Failed to load authState for username: \(username) - \(error)")
+            $logger.error("Failed to load authState: \(error)")
             throw error
         }
     }
@@ -49,7 +49,7 @@ final class AuthKeychainManager: AuthKeychainManaging {
         do {
             try keychainService.delete(key: username)
         } catch {
-            $logger.error("Failed to delete username: \(username) - \(error)")
+            $logger.error("Failed to delete authState: \(error)")
             throw error
         }
     }

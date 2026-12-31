@@ -1,6 +1,14 @@
 public import Foundation
 import os.log
 
+/// Errors conforming to this protocol provide structured, PII-free metadata
+/// for Sentry issue grouping and titles.
+public protocol SentryErrorDescribing: Error {
+    var sentryErrorCode: String { get }
+    var sentryErrorDescription: String { get }
+    var sentryFingerprint: [String] { get }
+}
+
 /// :nodoc:
 public protocol Logging {
     func log(level: Logger.Level, tag: String, message: String)

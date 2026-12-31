@@ -68,12 +68,11 @@ class LoginFunction: ModuleFunction {
                 let authError = AuthError.from(error, description: "Login failed with unexpected error")
 
                 // Always log the error for debugging
-                self.$logger.error("Login failed for user \(username): \(authError)")
+                self.$logger.error("Login failed: \(authError.sentryErrorDescription)")
 
                 // Capture unexpected errors in Sentry
                 if AuthError.shouldBeCaptured(authError) {
                     await self.logger.authFailure(
-                        username: username,
                         flowType: .login,
                         error: authError
                     )

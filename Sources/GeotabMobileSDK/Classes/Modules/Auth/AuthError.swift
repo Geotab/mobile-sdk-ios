@@ -450,6 +450,99 @@ extension AuthError {
     }
 }
 
+extension AuthError: SentryErrorDescribing {
+    var sentryErrorCode: String {
+        errorCode
+    }
+
+    var sentryErrorDescription: String {
+        "\(errorCode): \(Self.sanitizeForSentry(fallbackErrorMessage))"
+    }
+
+    var sentryFingerprint: [String] {
+        var fingerprint = ["AuthError", errorCode]
+        switch self {
+        case .unexpectedResponse(let code, _),
+             .oidGeneralError(let code, _, _),
+             .oauthAuthorizationError(let code, _, _),
+             .oauthTokenError(let code, _, _):
+            fingerprint.append(String(code))
+        case .unexpectedError(_, let underlyingError?, _):
+            if let keychainError = underlyingError as? KeychainError {
+                fingerprint.append("KeychainError")
+                switch keychainError {
+                case .saveFailed(let status):
+                    fingerprint.append("saveFailed:\(status)")
+                case .loadFailed(let status):
+                    fingerprint.append("loadFailed:\(status)")
+                case .deleteFailed(let status):
+                    fingerprint.append("deleteFailed:\(status)")
+                case .itemNotFound:
+                    fingerprint.append("itemNotFound")
+                }
+                break
+            }
+            let error = underlyingError as NSError
+            let domain = error.domain
+            // Custom NSError domains can contain arbitrary text. Only emit known system and AppAuth domains.
+            switch domain {
+            case NSCocoaErrorDomain, NSPOSIXErrorDomain, NSOSStatusErrorDomain, NSURLErrorDomain,
+                 OIDGeneralErrorDomain, OIDOAuthAuthorizationErrorDomain, OIDOAuthTokenErrorDomain, OIDHTTPErrorDomain:
+                fingerprint.append(domain)
+                fingerprint.append(String(error.code))
+            default:
+                break
+            }
+        default:
+            break
+        }
+        return fingerprint
+    }
+
+    static func sanitizeForSentry(_ text: String) -> String {
+        var sanitized = text
+
+        // Strip AppAuth object dumps containing memory addresses, OAuth nonces, and login_hint URLs
+        sanitized = replacingRegex(
+            pattern: #"\s+in authorization response <OID[^>]*>.*"#,
+            in: sanitized,
+            with: ""
+        )
+        sanitized = replacingRegex(
+            pattern: #"<OID[A-Za-z]+:[^>]*>.*"#,
+            in: sanitized,
+            with: "[redacted]"
+        )
+        // Redact OAuth state nonces in "State mismatch, expecting <nonce> ..."
+        sanitized = replacingRegex(
+            pattern: #"(?i)\b(expecting|got)\s+(?!\(null\))[A-Za-z0-9._~+/=-]{8,}"#,
+            in: sanitized,
+            with: "$1 [redacted]"
+        )
+        // Redact sensitive OAuth query parameters (login_hint username, nonce, state, tokens, PKCE)
+        sanitized = replacingRegex(
+            pattern: #"(?i)\b(login_hint|nonce|state|code_challenge|id_token_hint|code|access_token|refresh_token)=[^&\s>]*"#,
+            in: sanitized,
+            with: "$1=[redacted]"
+        )
+        // Redact email addresses
+        sanitized = replacingRegex(
+            pattern: #"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"#,
+            in: sanitized,
+            with: "[redacted]"
+        )
+        return sanitized
+    }
+
+    private static func replacingRegex(pattern: String, in text: String, with template: String) -> String {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.dotMatchesLineSeparators]) else {
+            return text
+        }
+        let range = NSRange(text.startIndex..<text.endIndex, in: text)
+        return regex.stringByReplacingMatches(in: text, options: [], range: range, withTemplate: template)
+    }
+}
+
 enum ModuleFunctionArgumentTypeError: Equatable, LocalizedError{
       case invalidArgument
       case userNameRequired

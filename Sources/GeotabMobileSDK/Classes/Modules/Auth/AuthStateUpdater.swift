@@ -141,7 +141,6 @@ actor AuthStateUpdater: AuthStateUpdating {
                         // Capture unexpected errors in Sentry
                         if AuthError.shouldBeCaptured(error) {
                             await Logger.shared.authFailure(
-                                username: account,
                                 flowType: .backgroundRefresh,
                                 error: error
                             )
@@ -200,7 +199,6 @@ actor AuthStateUpdater: AuthStateUpdating {
                 // Capture unexpected errors in Sentry
                 if AuthError.shouldBeCaptured(error) {
                     await Logger.shared.authFailure(
-                        username: username,
                         flowType: .backgroundRefreshRetry,
                         error: error,
                         additionalContext: [.retryAttempt: currentAttempt + 1]

@@ -357,7 +357,7 @@ final class DefaultAuthUtil: AuthUtil {
 
         // Log warning if multiple non-ephemeral users found (data corruption scenario)
         if nonEphemeralUsersToRemove.count > 1 {
-            $logger.error("Data corruption: Found \(nonEphemeralUsersToRemove.count) non-ephemeral users. Business rule allows only 1. Cleaning up all: \(nonEphemeralUsersToRemove)")
+            $logger.error("Data corruption: Found \(nonEphemeralUsersToRemove.count) non-ephemeral users. Business rule allows only 1. Cleaning up all.")
         }
 
         // Remove all non-ephemeral users sequentially
@@ -370,7 +370,7 @@ final class DefaultAuthUtil: AuthUtil {
                 try await performLogout(username: username, shouldPresentEndSession: true)
                 $logger.debug("Successfully cleaned up old session for \(username)")
             } catch {
-                $logger.error("Failed to cleanup old session for \(username): \(error)")
+                $logger.error("Failed to cleanup old session: \(error)")
                 cleanupFailures[username] = error
                 // Continue trying to clean up other users
             }
@@ -378,7 +378,7 @@ final class DefaultAuthUtil: AuthUtil {
 
         // If any cleanup failed, block the login
         if !cleanupFailures.isEmpty {
-            $logger.error("Pre-login cleanup incomplete - \(cleanupFailures.count) user(s) failed: \(cleanupFailures.keys.joined(separator: ", "))")
+            $logger.error("Pre-login cleanup incomplete - \(cleanupFailures.count) user(s) failed")
             // Throw the first error to block login
             throw cleanupFailures.first!.value
         }
@@ -706,7 +706,6 @@ extension DefaultAuthUtil {
             let mismatchError = AuthError.usernameMismatch(expected: expected, actual: actualUsername, ephemeralSession: ephemeralSession)
 
             await Logger.shared.authFailure(
-                username: expected,
                 flowType: flowType,
                 error: mismatchError,
                 additionalContext: [
@@ -725,20 +724,19 @@ extension DefaultAuthUtil {
                 try await appAuthService.revokeToken(authState: authState)
             } catch {
                 await Logger.shared.authFailure(
-                    username: expected,
                     flowType: flowType,
                     error: error,
                     additionalContext: [.stage: Auth.LogoutStage.tokenRevocation]
                 )
             }
 
-            await presentEndSessionForMismatch(authState: authState, username: expected)
+            await presentEndSessionForMismatch(authState: authState)
 
             throw mismatchError
         }
     }
 
-    private func presentEndSessionForMismatch(authState: OIDAuthState, username: String) async {
+    private func presentEndSessionForMismatch(authState: OIDAuthState) async {
         guard let idToken = authState.lastTokenResponse?.idToken, !idToken.isEmpty,
               let postLogoutRedirectURL = authState.lastAuthorizationResponse.request.redirectURL else {
             $logger.warn("Cannot present end session during username mismatch: missing ID token or redirect URL")
@@ -765,7 +763,6 @@ extension DefaultAuthUtil {
         } catch {
             $logger.warn("End session failed during username mismatch cleanup: \(error)")
             await Logger.shared.authFailure(
-                username: username,
                 flowType: .login,
                 error: error,
                 additionalContext: [.stage: Auth.LogoutStage.endSession]

@@ -46,21 +46,15 @@ class LogoutFunction: ModuleFunction {
                 // Always log the error for debugging (unless it's noAccessTokenFoundError which is common)
                 if case AuthError.noAccessTokenFoundError = authError {
                     self.$logger.info("No access token found during logout for requested user")
+                } else if case AuthError.userCancelledFlow = authError {
+                    self.$logger.warn("Logout cancelled by user at \(Auth.LogoutStage.endSession)")
                 } else {
-                    self.$logger.error("Logout failed for user \(username): \(authError)")
+                    self.$logger.error("Logout failed: \(authError.sentryErrorDescription)")
                 }
 
-                // Log when user cancels the Sign-In popup during logout
-                if case AuthError.userCancelledFlow = authError {
+                // Capture unexpected errors in Sentry
+                if AuthError.shouldBeCaptured(authError) {
                     await self.logger.authFailure(
-                        username: username,
-                        flowType: .logout,
-                        error: authError,
-                        additionalContext: [.stage: Auth.LogoutStage.endSession, .reason: "user_cancelled"]
-                    )
-                } else if AuthError.shouldBeCaptured(authError) {
-                    await self.logger.authFailure(
-                        username: username,
                         flowType: .logout,
                         error: authError
                     )

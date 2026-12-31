@@ -44,13 +44,12 @@ class GetTokenFunction: ModuleFunction {
                 if case AuthError.noAccessTokenFoundError = authError {
                     self.$logger.info("No access token found for requested user")
                 } else {
-                    self.$logger.error("Get token failed for user \(username): \(authError)")
+                    self.$logger.error("Get token failed: \(authError.sentryErrorDescription)")
                 }
 
                 // Capture unexpected errors in Sentry
                 if AuthError.shouldBeCaptured(authError) {
                     await self.logger.authFailure(
-                        username: username,
                         flowType: .tokenRefresh,
                         error: authError
                     )
